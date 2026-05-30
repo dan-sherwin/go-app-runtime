@@ -43,6 +43,9 @@ func TestSetupRegistersLoggingRPC(t *testing.T) {
 	if !ok {
 		t.Fatalf("logging RPC receiver was not registered: %#v", receivers)
 	}
+	if _, ok := receivers[defaultDevLogBusRPCName]; ok {
+		t.Fatalf("devlogbus RPC receiver was registered while DevLogBus was disabled")
+	}
 
 	var status Status
 	if err := receiver.SetLevel(LevelArgs{Level: applog.LevelDebug4}, &status); err != nil {
@@ -53,6 +56,85 @@ func TestSetupRegistersLoggingRPC(t *testing.T) {
 	}
 	if status.DevLogBus {
 		t.Fatalf("devlogbus status = true, want false")
+	}
+}
+
+func TestSetupRegistersDevLogBusRPC(t *testing.T) {
+	resetForTest()
+	receivers := map[string]any{}
+	Setup(SetupOptions{
+		AppName:               "runtime-test",
+		DisableRPCPersistence: true,
+		DisableSlogDefault:    true,
+		RegisterRPC: func(name string, receiver any) {
+			receivers[name] = receiver
+		},
+	})
+
+	receiver, ok := receivers[defaultDevLogBusRPCName].(interface {
+		Enable(EmptyArgs, *DevLogBusStatus) error
+		Disable(EmptyArgs, *DevLogBusStatus) error
+		SetEndpoint(DevLogBusEndpointArgs, *DevLogBusStatus) error
+	})
+	if !ok {
+		t.Fatalf("devlogbus RPC receiver was not registered: %#v", receivers)
+	}
+
+	var status DevLogBusStatus
+	if err := receiver.SetEndpoint(DevLogBusEndpointArgs{Endpoint: "127.0.0.1:7422"}, &status); err != nil {
+		t.Fatal(err)
+	}
+	if status.Endpoint != "127.0.0.1:7422" {
+		t.Fatalf("endpoint = %q, want 127.0.0.1:7422", status.Endpoint)
+	}
+	if err := receiver.Disable(EmptyArgs{}, &status); err != nil {
+		t.Fatal(err)
+	}
+	if status.Enabled {
+		t.Fatalf("enabled = true, want false")
+	}
+	if err := receiver.Enable(EmptyArgs{}, &status); err != nil {
+		t.Fatal(err)
+	}
+	if !status.Enabled {
+		t.Fatalf("enabled = false, want true")
+	}
+}
+
+func TestDevLogBusCommandUsesConfiguredRPC(t *testing.T) {
+	resetForTest()
+	Setup(SetupOptions{
+		AppName:               "runtime-test",
+		DisableRPCPersistence: true,
+		DisableSlogDefault:    true,
+		CallRPC: func(serviceMethod string, args any, reply any) error {
+			if serviceMethod != defaultDevLogBusRPCName+".Configure" {
+				t.Fatalf("service method = %q", serviceMethod)
+			}
+			config := args.(DevLogBusConfigureArgs)
+			if !config.Enabled {
+				t.Fatalf("configure enabled = false, want true")
+			}
+			if config.Endpoint != "127.0.0.1:7422" {
+				t.Fatalf("configure endpoint = %q", config.Endpoint)
+			}
+			statusReply := reply.(*DevLogBusStatus)
+			statusReply.Enabled = config.Enabled
+			statusReply.Endpoint = config.Endpoint
+			statusReply.Source = "runtime-test"
+			return nil
+		},
+	})
+
+	status, err := enableDevLogBus("127.0.0.1:7422")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !status.Enabled {
+		t.Fatalf("enabled = false, want true")
+	}
+	if status.Endpoint != "127.0.0.1:7422" {
+		t.Fatalf("endpoint = %q, want 127.0.0.1:7422", status.Endpoint)
 	}
 }
 
@@ -84,6 +166,9 @@ func TestLoggingCommandUsesConfiguredRPC(t *testing.T) {
 }
 
 func resetForTest() {
+	if defaultRuntime != nil {
+		defaultRuntime.close()
+	}
 	defaultRuntime = newRuntimeState()
 	if err := applog.SetLevel(applog.LevelInfo); err != nil {
 		panic(err)

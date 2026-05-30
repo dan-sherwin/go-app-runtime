@@ -8,7 +8,7 @@ Generic runtime integration for Dan's Go app templates.
 - `log_level` registration through `go-app-settings`
 - Kong vars for logging defaults
 - runtime logging RPC commands
-- DevLogBus handler, settings, RPC, and commands
+- DevLogBus handler, settings, RPC, and commands backed by the public DevLogBus runtime controls
 
 The logging core stays in `github.com/dan-sherwin/go-applog`; this module owns
 the app template behavior that services and CLIs can opt into.

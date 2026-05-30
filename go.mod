@@ -4,16 +4,15 @@ go 1.26.2
 
 require (
 	github.com/alecthomas/kong v1.15.0
+	github.com/dan-sherwin/devlogbus v1.1.0
 	github.com/dan-sherwin/go-app-settings v0.4.1
 	github.com/dan-sherwin/go-applog v0.2.0
-	github.com/dan-sherwin/go-devlogbus v0.1.1
 )
 
 require (
 	filippo.io/edwards25519 v1.1.0 // indirect
 	github.com/clipperhouse/uax29/v2 v2.2.0 // indirect
 	github.com/coreos/go-systemd/v22 v22.7.0 // indirect
-	github.com/dan-sherwin/devlogbus v0.1.5 // indirect
 	github.com/dan-sherwin/go-utilities v1.2.1 // indirect
 	github.com/dustin/go-humanize v1.0.1 // indirect
 	github.com/fatih/color v1.18.0 // indirect
